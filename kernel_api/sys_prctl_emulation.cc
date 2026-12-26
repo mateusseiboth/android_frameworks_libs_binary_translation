@@ -16,17 +16,12 @@
 
 #include "berberis/kernel_api/sys_prctl_emulation.h"
 
-#include <linux/filter.h>
 #include <linux/prctl.h>
-#include <linux/seccomp.h>
 #include <sys/prctl.h>
-#include <sys/syscall.h>
-#include <unistd.h>
 
-#include <bit>
+#include <cerrno>
 
 #include "berberis/base/tracing.h"
-#include "berberis/guest_os_primitives/syscall_numbers.h"
 
 namespace berberis {
 
@@ -35,23 +30,12 @@ int PrctlForGuest(int option,
                   unsigned long arg3,
                   unsigned long arg4,
                   unsigned long arg5) {
-  if (option == PR_SET_SECCOMP && arg2 == SECCOMP_MODE_FILTER) {
-    auto prog = std::bit_cast<struct sock_fprog*>(arg3);
-    for (int i = 0; i < prog->len; i++) {
-      struct sock_filter& filter = prog->filter[i];
-      if (BPF_CLASS(filter.code) != BPF_JMP) {
-        continue;
-      }
-      // TODO(b/110423578): Even if we block host syscall this may not block
-      // emulated guest syscall.
-      int guest_nr = filter.k;
-      int host_nr = ToHostSyscallNumber(guest_nr);
-      if (host_nr == int{-1}) {
-        TRACE_AND_ALOGE("Unsupported guest syscall number in PR_SET_SECCOMP: %d", guest_nr);
-        TRACE_AND_ALOGE("Running prctl with invalid (-1) host syscall number...");
-      }
-      filter.k = host_nr;
-    }
+  if (option == PR_SET_SECCOMP) {
+    // Same reasoning as RunGuestSyscall___NR_seccomp: neither seccomp mode can work under
+    // translation, so answer like a kernel without seccomp support.
+    TRACE("PR_SET_SECCOMP mode %lu is not supported for guest code", arg2);
+    errno = EINVAL;
+    return -1;
   }
 
   return prctl(option, arg2, arg3, arg4, arg5);

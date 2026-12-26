@@ -24,6 +24,7 @@
 #else
 #include <sys/stat.h>
 #endif
+#include <linux/seccomp.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -170,6 +171,24 @@ inline long RunGuestSyscall___NR_rt_sigreturn(long) {
   TRACE("unsupported syscall __NR_rt_sigaction");
   errno = ENOSYS;
   return -1;
+}
+
+// A guest seccomp filter is BPF built for the guest. It checks the guest AUDIT_ARCH and guest
+// syscall numbers, but the host kernel would run it against host syscalls, including the ones the
+// translator makes on the guest's behalf, so it kills or traps the process on the first host
+// syscall it sees. Strict mode cannot work either, since the translator needs syscalls such as
+// mmap and exit_group that strict mode forbids. Report both modes as unsupported with EINVAL,
+// like a kernel built without CONFIG_SECCOMP, so guests take their no-seccomp path (Chromium's
+// sandbox then runs without seccomp-bpf). Query operations such as SECCOMP_GET_ACTION_AVAIL and
+// SECCOMP_GET_NOTIF_SIZES do not depend on the architecture and still run on the host.
+inline long RunGuestSyscall___NR_seccomp(long arg_1, long arg_2, long arg_3) {
+  unsigned int op = static_cast<unsigned int>(arg_1);
+  if (op == SECCOMP_SET_MODE_STRICT || op == SECCOMP_SET_MODE_FILTER) {
+    TRACE("seccomp operation %u is not supported for guest code", op);
+    errno = EINVAL;
+    return -1;
+  }
+  return syscall(__NR_seccomp, arg_1, arg_2, arg_3);
 }
 
 inline long RunGuestSyscall___NR_statx(long arg_1, long arg_2, long arg_3, long arg_4, long arg_5) {

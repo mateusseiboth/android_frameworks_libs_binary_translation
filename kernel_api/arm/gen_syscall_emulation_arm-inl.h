@@ -649,7 +649,8 @@ long RunGuestSyscallImpl(long guest_nr,
     case 158:  // __NR_sched_yield
       return syscall(158);
     case 383:  // __NR_seccomp
-      return syscall(354, arg_1, arg_2, arg_3);
+      // guest seccomp filters cannot run on host
+      return RunGuestSyscall___NR_seccomp(arg_1, arg_2, arg_3);
     case 300:  // __NR_semctl
       // sys_old_semctl on arm but sys_semctl on x86
       return RunGuestSyscall___NR_semctl(arg_1, arg_2, arg_3, arg_4);

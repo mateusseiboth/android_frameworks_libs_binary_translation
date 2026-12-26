@@ -6,6 +6,17 @@ Supported extensions include Zb* (bit manipulation) and most of Zv (vector). Som
 
 Public mailing list: berberis-discuss@googlegroups.com
 
+## LineageOS for PCs changes
+
+This fork carries these changes on top of AOSP:
+
+* Guest seccomp is reported as unsupported. `seccomp(SECCOMP_SET_MODE_STRICT|SECCOMP_SET_MODE_FILTER)`
+  and `prctl(PR_SET_SECCOMP, ...)` from guest code return `EINVAL`, like a kernel without
+  `CONFIG_SECCOMP`. A guest BPF filter checks the guest `AUDIT_ARCH` and guest syscall numbers, so
+  on the host it traps or kills on every syscall of the process (Chromium's renderer sandbox installs
+  one). Chromium's sandbox treats `EINVAL` as "no seccomp-bpf" and keeps running.
+  `SECCOMP_GET_ACTION_AVAIL` and `SECCOMP_GET_NOTIF_SIZES` still go to the host.
+
 ## Getting Started
 
 Note: Googlers, read go/berberis and go/berberis-start first.

@@ -235,6 +235,9 @@
       "params": [ "struct pt_regs const*" ]
     }
   },
+  "__NR_seccomp": {
+    "custom_reason": "guest seccomp filters cannot run on host"
+  },
   "__NR_send": {
     "x86": {
       "custom_reason": "socketcall",

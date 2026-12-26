@@ -571,7 +571,8 @@ long RunGuestSyscallImpl(long guest_nr,
     case 124:  // __NR_sched_yield
       return syscall(24);
     case 277:  // __NR_seccomp
-      return syscall(317, arg_1, arg_2, arg_3);
+      // guest seccomp filters cannot run on host
+      return RunGuestSyscall___NR_seccomp(arg_1, arg_2, arg_3);
     case 191:  // __NR_semctl
       // missing prototype
       TRACE("unsupported syscall __NR_semctl");
