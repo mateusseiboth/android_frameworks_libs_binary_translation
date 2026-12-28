@@ -45,6 +45,23 @@ void ResetAllExecRegions() {
   GetFunctionWrapperCodePoolInstance()->ResetExecRegion();
 }
 
+void LockAllCodePoolsForFork() {
+  GetDefaultCodePoolInstance()->LockForFork();
+  GetColdCodePoolInstance()->LockForFork();
+#if defined(__BIONIC__)
+  // Elsewhere the function wrapper pool is the default pool, which is already locked.
+  GetFunctionWrapperCodePoolInstance()->LockForFork();
+#endif
+}
+
+void UnlockAllCodePoolsAfterFork() {
+#if defined(__BIONIC__)
+  GetFunctionWrapperCodePoolInstance()->UnlockAfterFork();
+#endif
+  GetColdCodePoolInstance()->UnlockAfterFork();
+  GetDefaultCodePoolInstance()->UnlockAfterFork();
+}
+
 CodePool<ExecRegionAnonymousFactory>* GetDefaultCodePoolInstance() {
   static auto* g_code_pool = NewForever<CodePool<ExecRegionAnonymousFactory>>();
   return g_code_pool;

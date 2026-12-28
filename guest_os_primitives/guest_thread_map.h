@@ -34,6 +34,10 @@ class GuestThreadMap {
   GuestThread* RemoveThread(pid_t tid);
   GuestThread* FindThread(pid_t tid);
 
+  // Held across a guest fork, so that the child does not inherit the lock taken by another thread.
+  void LockForFork() { mutex_.lock(); }
+  void UnlockAfterFork() { mutex_.unlock(); }
+
   // TODO(b/280551726): Replace template with function that accepts a function arg.
   template <typename F>
   void ForEachThread(const F& f) {

@@ -100,6 +100,10 @@ class CodePool {
 
   size_t GetTotalSize() const { return detached_size_ + (current_address_ - exec_.begin()); }
 
+  // Held across a guest fork, so that the child does not inherit the lock taken by another thread.
+  void LockForFork() const { mutex_.lock(); }
+  void UnlockAfterFork() const { mutex_.unlock(); }
+
  private:
   ExecRegion exec_;
   const uint8_t* current_address_;
@@ -131,6 +135,10 @@ class DataPool {
 
 // Resets exec regions for all CodePools
 void ResetAllExecRegions();
+
+// Take and release the locks of all CodePools around a guest fork.
+void LockAllCodePoolsForFork();
+void UnlockAllCodePoolsAfterFork();
 
 // Returns default code pool.
 [[nodiscard]] CodePool<ExecRegionAnonymousFactory>* GetDefaultCodePoolInstance();

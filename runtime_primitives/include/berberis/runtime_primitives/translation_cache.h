@@ -175,6 +175,10 @@ class TranslationCache {
     return address_map_.GetPointer(pc);
   }
 
+  // Held across a guest fork, so that the child does not inherit the lock taken by another thread.
+  void LockForFork() const { mutex_.lock(); }
+  void UnlockAfterFork() const { mutex_.unlock(); }
+
   void PreZygoteForkUnsafe() {
     // Zygote's fork doesn't allow unrecognized open file descriptors, so we close them.
     address_map_.CloseDefaultMemfdUnsafe();

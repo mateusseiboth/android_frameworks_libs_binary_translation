@@ -30,9 +30,12 @@
 #include "berberis/guest_state/guest_state_opaque.h"
 #include "berberis/runtime/execute_guest.h"
 #include "berberis/runtime_library/runtime_library.h"
+#include "berberis/runtime_primitives/code_pool.h"
+#include "berberis/runtime_primitives/translation_cache.h"
 
 #include "guest_signal_action.h"
 #include "guest_thread_manager_impl.h"
+#include "guest_thread_map.h"
 #include "scoped_signal_blocker.h"
 
 namespace berberis {
@@ -130,7 +133,21 @@ pid_t CloneGuestThread(GuestThread* thread,
     // The child gets a copy of guest thread object.
     // ATTENTION: Do not set new tls for the host - tls might be incompatible.
     // TODO(b/280551726): Consider forcing new host tls to 0.
+    //
+    // The raw syscall runs no host atfork handler, so the child gets every translator lock in the
+    // state it has now. A lock held by another thread would stay locked in the child forever, and
+    // its first translation would wait in CodePool::Add. Hold them across the syscall, as bionic's
+    // fork() holds malloc's locks. No path holds one of them while it takes another, so this order
+    // cannot deadlock. Both sides release them before the child resets its thread table.
+    GuestThreadMap* thread_map = GuestThreadMap::GetInstance();
+    TranslationCache* cache = TranslationCache::GetInstance();
+    thread_map->LockForFork();
+    cache->LockForFork();
+    LockAllCodePoolsForFork();
     long pid = CloneSyscall(flags & ~CLONE_SETTLS, 0, parent_tid, 0, child_tid);
+    UnlockAllCodePoolsAfterFork();
+    cache->UnlockAfterFork();
+    thread_map->UnlockAfterFork();
     if (pid == 0) {
       // Child, reset thread table.
       ResetCurrentGuestThreadAfterFork(thread);
